@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ImgBB ইমেজ আপলোডার</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --background-color: #f8f9fa;
+            --container-bg: #ffffff;
+            --text-color: #343a40;
+            --border-color: #dee2e6;
+            --success-color: #28a745;
+            --error-color: #dc3545;
+            --secondary-text-color: #6c757d;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+        .container {
+            width: 100%;
+            max-width: 550px;
+            background-color: var(--container-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 25px;
+            font-weight: 600;
+        }
+        .upload-area {
+            border: 2px dashed var(--border-color);
+            border-radius: 10px;
+            padding: 35px 20px;
+            cursor: pointer;
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        .upload-area.drag-over {
+            border-color: var(--primary-color);
+            background-color: #f0f8ff;
+        }
+        .upload-area-icon { font-size: 48px; color: var(--primary-color); }
+        .upload-area p { margin: 15px 0 0; font-size: 16px; color: var(--secondary-text-color); }
+        #file-input { display: none; }
+        button#upload-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.3s, box-shadow 0.3s;
+            margin-top: 20px;
+        }
+        button#upload-btn:disabled { background-color: #a0c7f1; cursor: not-allowed; }
+        .preview { margin-top: 25px; text-align: center; }
+        .preview img { max-width: 100%; max-height: 250px; border-radius: 8px; border: 1px solid var(--border-color); object-fit: contain; }
+        .spinner {
+            display: none; margin: 20px auto; border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary-color); border-radius: 50%;
+            width: 40px; height: 40px; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        #response-area { margin-top: 25px; text-align: left; }
+        .response-container { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; }
+        .response-container input { flex-grow: 1; padding: 10px; font-size: 16px; border: none; outline: none; background-color: #fdfdfd; }
+        .response-container button {
+            padding: 10px 15px; font-size: 16px; border: none; background-color: var(--primary-color);
+            color: white; cursor: pointer; border-left: 1px solid var(--border-color); transition: background-color 0.2s; flex-shrink: 0;
+        }
+        .error-message { color: var(--error-color); margin-top: 20px; padding: 10px; background-color: #f8d7da; border: 1px solid #f5c6cb; border-radius: 6px; text-align: left; }
+
+        /* --- History Section Styling --- */
+        #history-area {
+            margin-top: 30px; text-align: left; background-color: var(--container-bg);
+            padding: 25px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+            width: 100%; max-width: 550px;
+        }
+        #history-area h2 {
+            color: var(--primary-color); margin-bottom: 20px; font-size: 20px; font-weight: 600;
+            border-bottom: 1px solid var(--border-color); padding-bottom: 10px;
+        }
+        #uploaded-links {
+            list-style: none; padding: 0; max-height: 400px; overflow-y: auto;
+            border-radius: 8px; margin-bottom: 15px; border: 1px solid var(--border-color);
+        }
+        #uploaded-links li {
+            padding: 10px 15px; border-bottom: 1px solid #eee; display: flex;
+            align-items: center; justify-content: space-between; background-color: #fdfdfd;
+        }
+        #uploaded-links li:last-child { border-bottom: none; }
+        .history-item-details {
+            display: flex;
+            align-items: center;
+            flex-grow: 1;
+            margin-right: 10px;
+            min-width: 0;
+        }
+        .history-thumb {
+            width: 45px;
+            height: 45px;
+            object-fit: cover;
+            border-radius: 6px;
+            margin-right: 15px;
+            border: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+        .history-thumb-placeholder {
+            width: 45px; height: 45px; border-radius: 6px; margin-right: 15px;
+            display: flex; align-items: center; justify-content: center;
+            background-color: #f0f0f0; color: var(--secondary-text-color);
+            font-size: 24px; flex-shrink: 0; border: 1px solid var(--border-color);
+        }
+        .history-item-info {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-width: 0;
+        }
+        .history-item-info a {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-size: 15px;
+            word-break: break-all;
+        }
+         .history-item-info span {
+            font-size: 12px;
+            color: var(--secondary-text-color);
+            margin-top: 4px;
+        }
+        .history-copy-btn {
+            background-color: var(--secondary-text-color); color: white; border: none; padding: 6px 10px;
+            font-size: 13px; border-radius: 4px; cursor: pointer; transition: background-color 0.2s; flex-shrink: 0;
+        }
+        #clear-history-btn {
+            background-color: var(--error-color); color: white; border: none; padding: 10px 18px;
+            font-size: 15px; border-radius: 6px; cursor: pointer; width: auto; float: right;
+        }
+        .empty-history-message { color: var(--secondary-text-color); text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="main-wrapper" style="display: flex; flex-direction: column; align-items: center;">
+        <div class="container">
+            <h1>ImgBB ইমেজ আপলোডার</h1>
+            <form id="upload-form">
+                <div class="upload-area" id="upload-area">
+                    <input type="file" id="file-input" accept="image/*">
+                    <div class="upload-area-icon">⬆️</div>
+                    <p><strong>ব্রাউজ করতে ক্লিক করুন</strong> অথবা আপনার ছবি এখানে টেনে ছাড়ুন</p>
+                    <p id="file-name" style="font-weight: bold; color: var(--primary-color);"></p>
+                </div>
+                <button type="submit" id="upload-btn" disabled>ছবি আপলোড করুন</button>
+            </form>
+            <div class="preview" id="preview-container" style="display:none;">
+                <img src="" alt="Image Preview" id="image-preview">
+            </div>
+            <div class="spinner" id="spinner"></div>
+            <div id="response-area"></div>
+        </div>
+
+        <div id="history-area">
+            <h2>আপলোডের ইতিহাস</h2>
+            <ul id="uploaded-links"></ul>
+            <button id="clear-history-btn" style="display: none;">ইতিহাস মুছুন</button>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = "83914f3a7e9bfa7da70d06baeeb91f91";
+        const HISTORY_KEY = 'imgbb_upload_history';
+
+        // All DOM Elements
+        const uploadForm = document.getElementById('upload-form');
+        const uploadArea = document.getElementById('upload-area');
+        const fileInput = document.getElementById('file-input');
+        const fileNameDisplay = document.getElementById('file-name');
+        const uploadBtn = document.getElementById('upload-btn');
+        const previewContainer = document.getElementById('preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const spinner = document.getElementById('spinner');
+        const responseArea = document.getElementById('response-area');
+        const uploadedLinksList = document.getElementById('uploaded-links');
+        const clearHistoryBtn = document.getElementById('clear-history-btn');
+
+        // --- Event Listeners ---
+        document.addEventListener('DOMContentLoaded', displayHistory);
+        uploadArea.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length > 0) {
+                handleFile(fileInput.files[0]);
+            }
+        });
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(e => uploadArea.addEventListener(e, preventDefaults, false));
+        ['dragenter', 'dragover'].forEach(e => uploadArea.addEventListener(e, () => uploadArea.classList.add('drag-over'), false));
+        ['dragleave', 'drop'].forEach(e => uploadArea.addEventListener(e, () => uploadArea.classList.remove('drag-over'), false));
+        uploadArea.addEventListener('drop', (e) => {
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        }, false);
+        uploadForm.addEventListener('submit', (e) => {
+            preventDefaults(e);
+            if (fileInput.files.length > 0) {
+                uploadImage(fileInput.files[0]);
+            }
+        });
+        clearHistoryBtn.addEventListener('click', clearHistory);
+        uploadedLinksList.addEventListener('click', (e) => {
+            const copyButton = e.target.closest('.history-copy-btn');
+            if (copyButton) {
+                copyToClipboard(copyButton.dataset.copyUrl, copyButton);
+            }
+        });
+        
+        // --- Core Functions ---
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleFile(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                resetState();
+                return;
+            }
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+            fileInput.files = dataTransfer.files;
+            fileNameDisplay.textContent = file.name;
+            uploadBtn.disabled = false;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                previewContainer.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+            responseArea.innerHTML = '';
+        }
+
+        async function uploadImage(file) {
+            setLoading(true);
+            const formData = new FormData();
+            formData.append('image', file);
+            
+            try {
+                const response = await fetch(`https://api.imgbb.com/1/upload?key=${API_KEY}`, { method: 'POST', body: formData });
+                if (!response.ok) {
+                    throw new Error(`সার্ভার থেকে ত্রুটি: ${response.statusText}`);
+                }
+                const data = await response.json();
+                if (data.success) {
+                    displayUploadSuccess(data.data);
+                    saveAndRefreshHistory(data.data); // **প্রধান সমাধান এখানেই**
+                } else {
+                    displayMessage(`আপলোড ব্যর্থ হয়েছে: ${data.error.message}`, 'error');
+                }
+            } catch (error) {
+                displayMessage(`একটি অপ্রত্যাশিত ত্রুটি ঘটেছে: ${error.message}`, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function displayUploadSuccess(data) {
+            responseArea.innerHTML = `
+                <p style="font-weight: bold; margin-bottom: 8px; color: var(--success-color);">✅ আপলোড সফল হয়েছে!</p>
+                <div class="response-container">
+                    <input type="text" value="${data.url}" id="image-link" readonly>
+                    <button id="main-copy-btn">কপি করুন</button>
+                </div>`;
+            document.getElementById('main-copy-btn').addEventListener('click', (e) => {
+                copyToClipboard(document.getElementById('image-link').value, e.target);
+            });
+        }
+        
+        function copyToClipboard(text, buttonElement) {
+            if (!navigator.clipboard) {
+                 alert("দুঃখিত, আপনার ব্রাউজার ক্লিপবোর্ড সমর্থন করে না।");
+                 return;
+            }
+            navigator.clipboard.writeText(text).then(() => {
+                if (buttonElement) {
+                    const originalText = buttonElement.textContent;
+                    const originalColor = buttonElement.style.backgroundColor;
+                    buttonElement.textContent = 'কপি হয়েছে!';
+                    buttonElement.style.backgroundColor = 'var(--success-color)';
+                    setTimeout(() => {
+                        buttonElement.textContent = originalText;
+                        buttonElement.style.backgroundColor = originalColor;
+                    }, 2000);
+                }
+            }).catch(err => {
+                console.error('কপি করা যায়নি: ', err);
+                alert("কপি করতে সমস্যা হয়েছে। পেজটি সম্ভবত HTTPS-এ নেই।");
+            });
+        }
+
+        function setLoading(isLoading) {
+            spinner.style.display = isLoading ? 'block' : 'none';
+            uploadBtn.disabled = isLoading;
+            uploadBtn.textContent = isLoading ? 'আপলোড হচ্ছে...' : 'ছবি আপলোড করুন';
+        }
+
+        function displayMessage(message, type) {
+            responseArea.innerHTML = (type === 'error') ? `<div class="error-message">${message}</div>` : `<div class="success-message">${message}</div>`;
+        }
+
+        function resetState() {
+            uploadForm.reset();
+            fileNameDisplay.textContent = '';
+            previewContainer.style.display = 'none';
+            imagePreview.src = '';
+            uploadBtn.disabled = true;
+        }
+
+        // --- History Management Functions ---
+        function saveAndRefreshHistory(uploadData) {
+            const history = loadHistory();
+            const historyEntry = {
+                url: uploadData.url,
+                thumbUrl: uploadData.thumb.url,
+                deleteUrl: uploadData.delete_url,
+                date: new Date().toLocaleString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            };
+            history.unshift(historyEntry);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            displayHistory(); // সাথে সাথে ইতিহাস তালিকা রিফ্রেশ করে
+        }
+
+        function loadHistory() {
+            try {
+                const historyJson = localStorage.getItem(HISTORY_KEY);
+                return historyJson ? JSON.parse(historyJson) : [];
+            } catch (e) {
+                console.error("ইতিহাস লোড করা যায়নি:", e);
+                return [];
+            }
+        }
+
+        function displayHistory() {
+            const history = loadHistory();
+            uploadedLinksList.innerHTML = ''; // নতুন করে তালিকা তৈরির আগে পুরনো তালিকা মুছে ফেলা হয়
+
+            if (history.length === 0) {
+                uploadedLinksList.innerHTML = '<li class="empty-history-message">কোনো আপলোডের ইতিহাস নেই।</li>';
+                clearHistoryBtn.style.display = 'none';
+            } else {
+                const fragment = document.createDocumentFragment();
+                history.forEach(item => {
+                    const listItem = document.createElement('li');
+                    
+                    const thumbHtml = item.thumbUrl
+                        ? `<img src="${item.thumbUrl}" alt="Thumbnail" class="history-thumb">`
+                        // পুরনো ডেটার জন্য, যেখানে থাম্বনেইল নেই
+                        : `<div class="history-thumb-placeholder">🖼️</div>`;
+
+                    listItem.innerHTML = `
+                        <div class="history-item-details">
+                            ${thumbHtml}
+                            <div class="history-item-info">
+                                <a href="${item.url}" target="_blank" rel="noopener noreferrer" title="${item.url}">${item.url}</a>
+                                <span>${item.date}</span>
+                            </div>
+                        </div>
+                        <button class="history-copy-btn" data-copy-url="${item.url}">কপি করুন</button>`;
+                    fragment.appendChild(listItem);
+                });
+                uploadedLinksList.appendChild(fragment);
+                clearHistoryBtn.style.display = 'block';
+            }
+        }
+
+        function clearHistory() {
+            if (confirm('আপনি কি সত্যিই আপলোডের ইতিহাস মুছে ফেলতে চান?')) {
+                localStorage.removeItem(HISTORY_KEY);
+                displayHistory(); // তালিকা রিফ্রেশ করে
+            }
+        }
+    </script>
+</body>
+</html>
